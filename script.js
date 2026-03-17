@@ -37,10 +37,20 @@ function printSim(id){
   clone.style.top = '0';
   document.body.appendChild(clone);
   
+  const originalCanvases = el.querySelectorAll('canvas');
+  const clonedCanvases = clone.querySelectorAll('canvas');
+  originalCanvases.forEach((orig, i) => {
+    if (clonedCanvases[i]) {
+      clonedCanvases[i].getContext('2d').drawImage(orig, 0, 0);
+    }
+  });
+  
+  clone.querySelectorAll('.sim-formula-toggle').forEach(el => el.remove());
+  
   const footer = document.createElement('div');
-  footer.style.padding = '16px';
+  footer.style.padding = '18px';
   footer.style.textAlign = 'left';
-  footer.style.fontSize = '18px';
+  footer.style.fontSize = '12px';
   footer.style.color = dark ? '#999' : '#666';
   footer.style.borderTop = '1px solid ' + (dark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.1)');
   footer.style.marginTop = '16px';
@@ -49,8 +59,6 @@ function printSim(id){
     <div>x.com/hackdonaldsx</div>
   `;
   clone.appendChild(footer);
-  
-  clone.querySelectorAll('.sim-formula-toggle').forEach(el => el.remove());
   
   html2canvas(clone, {backgroundColor: dark?'#1A1A18':'#FFFFFF', scale:2}).then(canvas => {
     const link = document.createElement('a');
