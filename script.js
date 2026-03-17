@@ -31,11 +31,33 @@ function shareSim(id){
 
 function printSim(id){
   const el = document.getElementById(id);
-  html2canvas(el, {backgroundColor: dark?'#1A1A18':'#FFFFFF', scale:2}).then(canvas => {
+  const clone = el.cloneNode(true);
+  clone.style.position = 'fixed';
+  clone.style.left = '-9999px';
+  clone.style.top = '0';
+  document.body.appendChild(clone);
+  
+  const footer = document.createElement('div');
+  footer.style.padding = '16px';
+  footer.style.textAlign = 'left';
+  footer.style.fontSize = '18px';
+  footer.style.color = dark ? '#999' : '#666';
+  footer.style.borderTop = '1px solid ' + (dark ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.1)');
+  footer.style.marginTop = '16px';
+  footer.innerHTML = `
+    <div style="margin-bottom: 4px; font-weight: bold">Research: Hilmi Tolga SAHIN - linkedin.com/in/htolgasahin</div>
+    <div>x.com/hackdonaldsx</div>
+  `;
+  clone.appendChild(footer);
+  
+  clone.querySelectorAll('.sim-formula-toggle').forEach(el => el.remove());
+  
+  html2canvas(clone, {backgroundColor: dark?'#1A1A18':'#FFFFFF', scale:2}).then(canvas => {
     const link = document.createElement('a');
     link.download = 'fastnotenough-'+id+'.png';
     link.href = canvas.toDataURL();
     link.click();
+    document.body.removeChild(clone);
   });
 }
 
