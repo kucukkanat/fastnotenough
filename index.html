@@ -1,0 +1,1454 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Fast Is Not Enough — The Engineering Paradox</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,400;0,9..144,600;0,9..144,700;1,9..144,400&family=DM+Sans:ital,wght@0,300;0,400;0,500;0,600;1,400&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<style>
+:root {
+  --bg: #FAFAF7;
+  --bg-alt: #F2F1EC;
+  --bg-sim: #FFFFFF;
+  --text: #1A1A18;
+  --text-secondary: #6B6B66;
+  --text-tertiary: #9C9C96;
+  --accent: #C4420A;
+  --accent-light: #FFF0EB;
+  --accent-dark: #8B2F07;
+  --teal: #0F6E56;
+  --teal-light: #E1F5EE;
+  --blue: #185FA5;
+  --blue-light: #E6F1FB;
+  --purple: #534AB7;
+  --purple-light: #EEEDFE;
+  --amber: #854F0B;
+  --amber-light: #FAEEDA;
+  --border: rgba(0,0,0,0.08);
+  --border-strong: rgba(0,0,0,0.15);
+  --font-display: 'Fraunces', serif;
+  --font-body: 'DM Sans', sans-serif;
+  --font-mono: 'JetBrains Mono', monospace;
+  --max-w: 720px;
+  --max-w-wide: 920px;
+  --radius: 12px;
+  --radius-sm: 8px;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #141413;
+    --bg-alt: #1E1E1C;
+    --bg-sim: #1A1A18;
+    --text: #EDEDEB;
+    --text-secondary: #A3A39D;
+    --text-tertiary: #6B6B66;
+    --accent: #E8593C;
+    --accent-light: #2D1610;
+    --accent-dark: #F09B85;
+    --teal: #5DCAA5;
+    --teal-light: #0A2A20;
+    --blue: #85B7EB;
+    --blue-light: #0C1F33;
+    --purple: #AFA9EC;
+    --purple-light: #1C1A3A;
+    --amber: #FAC775;
+    --amber-light: #2A1D05;
+    --border: rgba(255,255,255,0.08);
+    --border-strong: rgba(255,255,255,0.15);
+  }
+}
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { font-size: 16px; scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+body {
+  font-family: var(--font-body);
+  color: var(--text);
+  background: var(--bg);
+  line-height: 1.7;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+}
+::selection { background: var(--accent); color: #fff; }
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+
+/* Layout */
+.container { max-width: var(--max-w); margin: 0 auto; padding: 0 24px; }
+.container-wide { max-width: var(--max-w-wide); margin: 0 auto; padding: 0 24px; }
+
+/* Hero */
+.hero {
+  padding: 80px 0 60px;
+  border-bottom: 1px solid var(--border);
+  position: relative;
+  overflow: hidden;
+}
+.hero::before {
+  content: '';
+  position: absolute;
+  top: -200px; right: -200px;
+  width: 600px; height: 600px;
+  background: radial-gradient(circle, var(--accent-light) 0%, transparent 70%);
+  pointer-events: none;
+  opacity: 0.6;
+}
+.hero-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--accent);
+  background: var(--accent-light);
+  padding: 6px 14px;
+  border-radius: 100px;
+  margin-bottom: 28px;
+}
+.hero-badge::before {
+  content: '';
+  width: 6px; height: 6px;
+  background: var(--accent);
+  border-radius: 50%;
+  animation: pulse 2s infinite;
+}
+@keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.3} }
+.hero h1 {
+  font-family: var(--font-display);
+  font-size: clamp(2.2rem, 5vw, 3.4rem);
+  line-height: 1.15;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  margin-bottom: 20px;
+  max-width: 680px;
+}
+.hero h1 em {
+  font-style: italic;
+  color: var(--accent);
+  font-weight: 600;
+}
+.hero-subtitle {
+  font-size: 1.15rem;
+  color: var(--text-secondary);
+  max-width: 580px;
+  line-height: 1.65;
+  margin-bottom: 32px;
+}
+.hero-tagline {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  color: var(--text-tertiary);
+  letter-spacing: 0.02em;
+  padding-top: 20px;
+  border-top: 1px solid var(--border);
+  max-width: 460px;
+}
+.author-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 28px;
+}
+.author-avatar {
+  width: 44px; height: 44px;
+  border-radius: 50%;
+  background: var(--accent);
+  display: flex; align-items: center; justify-content: center;
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 16px;
+  color: #fff;
+}
+.author-info { font-size: 14px; }
+.author-name { font-weight: 600; }
+.author-meta { color: var(--text-secondary); font-size: 13px; }
+.author-meta a { color: var(--accent); }
+
+/* Article */
+article { padding: 56px 0; }
+article h2 {
+  font-family: var(--font-display);
+  font-size: 1.75rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  margin: 56px 0 20px;
+  padding-top: 40px;
+  border-top: 1px solid var(--border);
+}
+article h2:first-of-type { margin-top: 0; border-top: none; padding-top: 0; }
+article h3 {
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  font-weight: 600;
+  margin: 36px 0 14px;
+}
+article p { margin-bottom: 18px; font-size: 1.05rem; }
+article strong { font-weight: 600; }
+article .lead {
+  font-size: 1.2rem;
+  color: var(--text-secondary);
+  line-height: 1.7;
+  margin-bottom: 28px;
+}
+article blockquote {
+  border-left: 3px solid var(--accent);
+  padding: 16px 24px;
+  margin: 28px 0;
+  background: var(--bg-alt);
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+  font-style: italic;
+  color: var(--text-secondary);
+}
+article blockquote strong { color: var(--text); }
+.formula-block {
+  background: var(--bg-alt);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 24px;
+  margin: 24px 0;
+  font-family: var(--font-mono);
+  font-size: 14px;
+  line-height: 1.8;
+  overflow-x: auto;
+}
+.formula-block .formula-label {
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--accent);
+  margin-bottom: 10px;
+}
+.formula-block .formula-main {
+  font-size: 18px;
+  font-weight: 500;
+  color: var(--text);
+  margin-bottom: 12px;
+}
+.formula-block .formula-vars {
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+.callout {
+  background: var(--accent-light);
+  border: 1px solid rgba(196,66,10,0.15);
+  border-radius: var(--radius);
+  padding: 20px 24px;
+  margin: 28px 0;
+  font-size: 0.95rem;
+}
+.callout-teal { background: var(--teal-light); border-color: rgba(15,110,86,0.15); }
+.callout-blue { background: var(--blue-light); border-color: rgba(24,95,165,0.15); }
+.callout strong { font-weight: 600; }
+sup.fn {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--accent);
+  cursor: pointer;
+  margin-left: 1px;
+}
+sup.fn:hover { text-decoration: underline; }
+hr.section-break {
+  border: none;
+  height: 1px;
+  background: var(--border);
+  margin: 48px 0;
+}
+
+/* Data table */
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 24px 0;
+  font-size: 14px;
+}
+.data-table th {
+  text-align: left;
+  font-weight: 600;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--text-secondary);
+  padding: 10px 14px;
+  border-bottom: 2px solid var(--border-strong);
+}
+.data-table td {
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border);
+  vertical-align: top;
+}
+.data-table tr:last-child td { border-bottom: none; }
+
+/* Simulation Card */
+.sim-card {
+  background: var(--bg-sim);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  margin: 36px -40px;
+  padding: 0;
+  overflow: hidden;
+  position: relative;
+}
+@media (max-width: 820px) { .sim-card { margin: 36px -12px; } }
+.sim-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 20px 28px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-alt);
+}
+.sim-header-left { display: flex; align-items: center; gap: 12px; }
+.sim-number {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--accent);
+  background: var(--accent-light);
+  padding: 4px 10px;
+  border-radius: 100px;
+}
+.sim-title {
+  font-family: var(--font-display);
+  font-size: 1.1rem;
+  font-weight: 600;
+}
+.sim-actions { display: flex; gap: 8px; }
+.sim-btn {
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 500;
+  padding: 6px 14px;
+  border-radius: 6px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-sim);
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: all 0.15s;
+  display: flex; align-items: center; gap: 5px;
+}
+.sim-btn:hover { background: var(--bg-alt); color: var(--text); border-color: var(--text-tertiary); }
+.sim-btn svg { width: 14px; height: 14px; }
+.sim-body { padding: 28px; }
+.sim-description {
+  font-size: 14px;
+  color: var(--text-secondary);
+  margin-bottom: 20px;
+  max-width: 600px;
+}
+.sim-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 24px;
+}
+.preset-btn {
+  font-family: var(--font-body);
+  font-size: 12px;
+  font-weight: 500;
+  padding: 5px 14px;
+  border-radius: 100px;
+  border: 1px solid var(--border-strong);
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: all 0.15s;
+}
+.preset-btn:hover, .preset-btn.active {
+  background: var(--accent);
+  color: #fff;
+  border-color: var(--accent);
+}
+.sim-controls { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 24px; margin-bottom: 24px; }
+@media (max-width: 600px) { .sim-controls { grid-template-columns: 1fr; } }
+.sim-control {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.sim-control label {
+  font-size: 13px;
+  color: var(--text-secondary);
+  min-width: 130px;
+  flex-shrink: 0;
+}
+.sim-control input[type="range"] {
+  flex: 1;
+  height: 4px;
+  -webkit-appearance: none;
+  appearance: none;
+  background: var(--border-strong);
+  border-radius: 2px;
+  outline: none;
+}
+.sim-control input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 16px; height: 16px;
+  background: var(--accent);
+  border-radius: 50%;
+  cursor: pointer;
+  border: 2px solid var(--bg-sim);
+  box-shadow: 0 1px 3px rgba(0,0,0,0.2);
+}
+.sim-control .val {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 500;
+  min-width: 48px;
+  text-align: right;
+  color: var(--text);
+}
+.sim-metrics {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 10px;
+  margin-bottom: 24px;
+}
+.metric-card {
+  background: var(--bg-alt);
+  border-radius: var(--radius-sm);
+  padding: 14px 16px;
+}
+.metric-label { font-size: 11px; color: var(--text-tertiary); text-transform: uppercase; letter-spacing: 0.04em; }
+.metric-value { font-family: var(--font-mono); font-size: 22px; font-weight: 500; margin-top: 4px; }
+.metric-sub { font-size: 11px; color: var(--text-tertiary); margin-top: 2px; }
+.metric-positive { color: var(--teal); }
+.metric-negative { color: var(--accent); }
+.metric-neutral { color: var(--text); }
+.sim-chart { position: relative; width: 100%; margin-bottom: 16px; }
+.sim-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  font-size: 12px;
+  color: var(--text-secondary);
+  margin-top: 8px;
+}
+.sim-legend span { display: flex; align-items: center; gap: 5px; }
+.sim-legend .dot { width: 10px; height: 10px; border-radius: 2px; flex-shrink: 0; }
+.sim-formula-toggle {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+.formula-toggle-btn {
+  font-family: var(--font-body);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-secondary);
+  background: none;
+  border: none;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0;
+}
+.formula-toggle-btn:hover { color: var(--text); }
+.formula-toggle-btn svg { width: 14px; height: 14px; transition: transform 0.2s; }
+.formula-toggle-btn.open svg { transform: rotate(90deg); }
+.sim-formula-content {
+  display: none;
+  margin-top: 14px;
+  padding: 20px;
+  background: var(--bg-alt);
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+}
+.sim-formula-content.open { display: block; }
+
+/* Share bar */
+.share-bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 20px 0;
+  flex-wrap: wrap;
+}
+.share-bar-label { font-size: 13px; font-weight: 500; color: var(--text-secondary); }
+.share-btn {
+  font-family: var(--font-body);
+  font-size: 13px;
+  font-weight: 500;
+  padding: 8px 16px;
+  border-radius: 8px;
+  border: 1px solid var(--border-strong);
+  background: var(--bg-sim);
+  color: var(--text);
+  cursor: pointer;
+  display: flex; align-items: center; gap: 6px;
+  transition: all 0.15s;
+}
+.share-btn:hover { background: var(--bg-alt); border-color: var(--text-tertiary); }
+.share-btn svg { width: 16px; height: 16px; }
+.share-btn.linkedin { background: #0A66C2; color: #fff; border-color: #0A66C2; }
+.share-btn.linkedin:hover { background: #004182; }
+.share-btn.discuss { background: var(--accent); color: #fff; border-color: var(--accent); }
+.share-btn.discuss:hover { background: var(--accent-dark); }
+
+/* CTA Section */
+.cta-section {
+  background: var(--bg-alt);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 40px;
+  margin: 48px 0;
+  text-align: center;
+}
+.cta-section h3 {
+  font-family: var(--font-display);
+  font-size: 1.5rem;
+  font-weight: 600;
+  margin-bottom: 12px;
+}
+.cta-section p { color: var(--text-secondary); margin-bottom: 24px; max-width: 500px; margin-left: auto; margin-right: auto; }
+
+/* Footnotes */
+.footnotes {
+  padding: 40px 0;
+  border-top: 2px solid var(--border-strong);
+}
+.footnotes h2 {
+  font-family: var(--font-display);
+  font-size: 1.25rem;
+  font-weight: 600;
+  margin-bottom: 20px;
+}
+.footnote-item {
+  font-size: 13px;
+  color: var(--text-secondary);
+  margin-bottom: 12px;
+  padding-left: 28px;
+  position: relative;
+  line-height: 1.6;
+}
+.footnote-item .fn-num {
+  position: absolute;
+  left: 0;
+  font-family: var(--font-mono);
+  font-weight: 600;
+  font-size: 11px;
+  color: var(--accent);
+}
+.footnote-item a { color: var(--accent); word-break: break-all; }
+
+/* Footer */
+.site-footer {
+  border-top: 1px solid var(--border);
+  padding: 40px 0;
+  text-align: center;
+  font-size: 13px;
+  color: var(--text-tertiary);
+}
+.footer-name { font-family: var(--font-display); font-weight: 600; color: var(--text); font-size: 15px; }
+.footer-links { margin-top: 12px; display: flex; justify-content: center; gap: 20px; }
+.footer-links a { color: var(--text-secondary); font-size: 13px; }
+
+/* TOC */
+.toc {
+  position: fixed;
+  top: 50%;
+  left: max(16px, calc(50% - 540px));
+  transform: translateY(-50%);
+  z-index: 100;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+@media (max-width: 1200px) { .toc { display: none; } }
+.toc a {
+  display: block;
+  width: 3px;
+  height: 20px;
+  background: var(--border-strong);
+  border-radius: 2px;
+  transition: all 0.2s;
+}
+.toc a:hover, .toc a.active { background: var(--accent); width: 4px; }
+
+/* Print */
+@media print {
+  body { background: #fff; color: #000; }
+  .toc, .sim-actions, .sim-presets, .share-bar, .share-btn, .cta-section, .sim-btn, .preset-btn, .hero::before { display: none !important; }
+  .sim-card { break-inside: avoid; border: 1px solid #ddd; margin: 20px 0; }
+  .container, .container-wide { max-width: 100%; }
+  .print-watermark { display: block !important; }
+}
+.print-watermark {
+  display: none;
+  position: fixed;
+  bottom: 16px;
+  right: 16px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: #999;
+}
+.print-watermark a { color: #999; }
+
+/* Sim print overlay */
+.sim-print-content {
+  display: none;
+}
+
+/* Smooth scroll anchor offset */
+[id] { scroll-margin-top: 24px; }
+
+/* Sticky header */
+.sticky-header {
+  position: fixed;
+  top: 0; left: 0; right: 0;
+  background: var(--bg);
+  border-bottom: 1px solid var(--border);
+  padding: 12px 24px;
+  z-index: 200;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  transform: translateY(-100%);
+  transition: transform 0.3s;
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  background: color-mix(in srgb, var(--bg) 85%, transparent);
+}
+.sticky-header.visible { transform: translateY(0); }
+.sticky-header .logo {
+  font-family: var(--font-display);
+  font-weight: 700;
+  font-size: 16px;
+  color: var(--text);
+}
+.sticky-header .logo span { color: var(--accent); }
+</style>
+</head>
+<body>
+
+<!-- Print watermark -->
+<div class="print-watermark">Research by <a href="https://www.linkedin.com/in/htolgasahin/">Hilmi Tolga Sahin</a></div>
+
+<!-- Sticky Header -->
+<div class="sticky-header" id="stickyHeader">
+  <div class="logo">fast<span>≠</span>enough</div>
+  <div style="display:flex;gap:8px">
+    <button class="share-btn linkedin" onclick="shareLinkedIn()" style="font-size:12px;padding:6px 12px;">Share</button>
+    <button class="share-btn discuss" onclick="discussLinkedIn()" style="font-size:12px;padding:6px 12px;">Discuss</button>
+  </div>
+</div>
+
+<!-- Hero -->
+<section class="hero">
+  <div class="container">
+    <div class="hero-badge">Research Article — March 2026</div>
+    <h1>Fast Is <em>Not</em> Enough</h1>
+    <p class="hero-subtitle">Why AI makes your engineering team faster but not better — and what the math says about the optimal team size in the age of AI-augmented development.</p>
+    <div class="author-row">
+      <div class="author-avatar">HT</div>
+      <div class="author-info">
+        <div class="author-name">Hilmi Tolga Sahin</div>
+        <div class="author-meta">Engineering Manager · <a href="https://www.linkedin.com/in/htolgasahin/" target="_blank">LinkedIn</a></div>
+      </div>
+    </div>
+    <div class="hero-tagline">Curious, Engineer, Maker, Mathematician. In That Order...</div>
+  </div>
+</section>
+
+<!-- Article body -->
+<article>
+<div class="container">
+
+<p class="lead">Every engineering leader says the same thing: <em>"My team ships code 3× faster with AI."</em> They're right — sort of. The code is being written faster. But here's the uncomfortable truth buried in every dataset from 2024–2026: the software isn't getting delivered any better.</p>
+
+<p>Despite 93% of developers now using AI coding tools, net productivity gains have plateaued at roughly 10%.<sup class="fn" onclick="scrollToFn(1)">1</sup> The most rigorous causal study available — METR's randomized controlled trial with experienced open-source developers — found AI tools actually made them <strong>19% slower</strong>, even as those same developers perceived a 20% speedup.<sup class="fn" onclick="scrollToFn(2)">2</sup></p>
+
+<p>That's a 39-percentage-point gap between belief and reality. And it sits at the heart of what I'm calling <strong>The Engineering Paradox</strong>: AI amplifies velocity while degrading the quality signals teams depend on — creating a system that <em>feels</em> faster but delivers less reliably.</p>
+
+<p>This has massive implications for how we size teams. Should you go lean — a 2-person "skeleton crew" leveraging AI as a force multiplier? Or is there a mathematically optimal team size? I built six simulation models to find out. Each one is interactive — <strong>plug in your own numbers and see what happens.</strong></p>
+
+<div class="share-bar">
+  <span class="share-bar-label">Share this research:</span>
+  <button class="share-btn linkedin" onclick="shareLinkedIn()"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433c-1.144 0-2.063-.926-2.063-2.065 0-1.138.92-2.063 2.063-2.063 1.14 0 2.064.925 2.064 2.063 0 1.139-.925 2.065-2.064 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z"/></svg>LinkedIn</button>
+  <button class="share-btn" onclick="shareTwitter()"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/></svg>X / Twitter</button>
+  <button class="share-btn" onclick="copyLink()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg><span id="copyText">Copy link</span></button>
+</div>
+
+<h2 id="s-models">1. Mathematical Mental Models</h2>
+
+<p>Before we run any simulation, we need shared language. I've synthesized three core models from the research that capture the dynamics at play in AI-augmented engineering teams.</p>
+
+<h3 id="s-model1">Model 1: The Effective Output Equation</h3>
+
+<div class="formula-block">
+  <div class="formula-label">Effective Output Model</div>
+  <div class="formula-main">O_eff = (P × V) × (1 − R)</div>
+  <div class="formula-vars">
+    Where <strong>P</strong> = base productivity per engineer, <strong>V</strong> = AI velocity multiplier, <strong>R</strong> = rework rate (proportion of output that must be redone).
+  </div>
+</div>
+
+<p>This looks deceptively simple — but the devil is in the interaction effects. When V goes up (AI makes you faster), R also tends to go up (AI-generated code has more defects). The CodeRabbit analysis of 470 real-world pull requests found AI-authored PRs contain <strong>1.7× more issues</strong> overall,<sup class="fn" onclick="scrollToFn(3)">3</sup> and GitClear's analysis of 211 million changed lines showed code churn doubled between 2021 and 2024.<sup class="fn" onclick="scrollToFn(4)">4</sup></p>
+
+<p>At a rework rate of ~67%, a team running at V=3.0× (heavy AI) produces <em>less</em> effective output than a team with no AI at all. The simulation below lets you see exactly where your team sits.</p>
+
+</div><!-- close container for article flow -->
+
+<!-- SIMULATION 1: Effective Output -->
+<div class="container-wide">
+<div class="sim-card" id="sim1">
+  <div class="sim-header">
+    <div class="sim-header-left">
+      <span class="sim-number">SIM 01</span>
+      <span class="sim-title">Effective Output Model</span>
+    </div>
+    <div class="sim-actions">
+      <button class="sim-btn" onclick="printSim('sim1')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>Export</button>
+      <button class="sim-btn" onclick="shareSim('sim1')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>Share</button>
+    </div>
+  </div>
+  <div class="sim-body">
+    <p class="sim-description">Explore how AI velocity multipliers interact with rework rates. At what rework rate does AI help become AI harm?</p>
+    <div class="sim-presets" id="sim1-presets">
+      <button class="preset-btn active" onclick="loadPreset('sim1','default')">Default</button>
+      <button class="preset-btn" onclick="loadPreset('sim1','conservative')">Conservative AI</button>
+      <button class="preset-btn" onclick="loadPreset('sim1','aggressive')">Heavy AI</button>
+      <button class="preset-btn" onclick="loadPreset('sim1','highRework')">Post-layoff crew</button>
+    </div>
+    <div class="sim-controls">
+      <div class="sim-control"><label>AI velocity (V)</label><input type="range" min="1" max="5" step="0.1" value="2.0" id="s1-vel" oninput="updateSim1()"><span class="val" id="s1-vel-v">2.0×</span></div>
+      <div class="sim-control"><label>Rework rate (R)</label><input type="range" min="0" max="80" step="1" value="25" id="s1-rw" oninput="updateSim1()"><span class="val" id="s1-rw-v">25%</span></div>
+    </div>
+    <div class="sim-metrics">
+      <div class="metric-card"><div class="metric-label">No AI output</div><div class="metric-value metric-neutral" id="s1-m-noai">—</div></div>
+      <div class="metric-card"><div class="metric-label">AI-assisted output</div><div class="metric-value" id="s1-m-ai">—</div></div>
+      <div class="metric-card"><div class="metric-label">Net gain/loss</div><div class="metric-value" id="s1-m-delta">—</div></div>
+    </div>
+    <div class="sim-chart" style="height:300px"><canvas id="s1-chart"></canvas></div>
+    <div class="sim-legend">
+      <span><span class="dot" style="background:#6B6B66"></span>No AI (V=1.0×)</span>
+      <span><span class="dot" style="background:#0F6E56"></span>AI-assisted (your V)</span>
+      <span><span class="dot" style="background:#C4420A"></span>Crossover point</span>
+    </div>
+    <div class="sim-formula-toggle">
+      <button class="formula-toggle-btn" onclick="toggleFormula(this)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>
+        Show formula &amp; methodology
+      </button>
+      <div class="sim-formula-content" id="s1-formula">
+        <div class="formula-block" style="margin:0 0 14px">
+          <div class="formula-main">O_eff = (P × V) × (1 − R)</div>
+        </div>
+        <p style="font-size:13px;color:var(--text-secondary);margin-bottom:10px"><strong>Parameters:</strong> P (base productivity) is normalized to 1.0 for a single engineer. V (velocity multiplier) represents the throughput gain from AI tools — the DX Research framework across 450+ companies finds typical gains of 1.1×, with experienced devs on greenfield tasks reaching up to 3–5×. R (rework rate) represents the fraction of output that must be redone — CodeRabbit found 1.7× more issues in AI PRs, and GitClear documented a doubling of code churn.</p>
+        <p style="font-size:13px;color:var(--text-secondary)"><strong>Crossover point:</strong> Solve for R where AI output equals no-AI output: 1.0 × (1 − R₀) = V × (1 − R), giving R_crossover = 1 − (1 − R₀)/V. For R₀ = 12% (typical human rework rate), V=2.0 gives R_crossover = 56%. Beyond this, AI is net-negative.</p>
+      </div>
+    </div>
+  </div>
+</div>
+</div>
+
+<div class="container">
+
+<h3 id="s-model2">Model 2: The Oversight Tax</h3>
+
+<p>Every AI-generated artifact demands a human decision: accept, reject, or modify. This creates a cognitive tax that compounds throughout the day:</p>
+
+<div class="formula-block">
+  <div class="formula-label">Oversight Tax Formula</div>
+  <div class="formula-main">T_oversight = n_reviews × c_per_review × (1 + d / D_max)</div>
+  <div class="formula-vars">
+    Where <strong>n</strong> = AI outputs to review, <strong>c</strong> = cognitive cost per review, <strong>d</strong> = decisions already made today, <strong>D_max</strong> = max decision capacity (~200–300/day per Baumeister's ego depletion research). The escalating term (1 + d/D_max) models increasing cost as fatigue accumulates.
+  </div>
+</div>
+
+<p>Sonar's 2026 survey of 1,100 developers found that <strong>96% don't fully trust AI-generated code, yet only 48% always verify it</strong> before committing.<sup class="fn" onclick="scrollToFn(5)">5</sup> That 48-point gap between distrust and verification is the Oversight Tax made visible.</p>
+
+<h3 id="s-model3">Model 3: The Reckoning Formula (Technical Debt)</h3>
+
+<div class="formula-block">
+  <div class="formula-label">Technical Debt Compounding Model</div>
+  <div class="formula-main">D(t) = D₀ × (1 + g)^t + Σ α × V_i × (1 − q_i)</div>
+  <div class="formula-vars">
+    Where <strong>D₀</strong> = existing debt, <strong>g</strong> = natural debt growth rate, <strong>α</strong> = AI code proportion, <strong>V_i</strong> = code volume at period i, <strong>q_i</strong> = AI quality score at period i. The first term captures organic growth; the second captures additional debt from AI code.
+  </div>
+</div>
+
+<p>A 2025 InfoQ analysis found AI-generated code creates entirely new categories of technical debt,<sup class="fn" onclick="scrollToFn(6)">6</sup> and copy-pasted code rose from 8.3% to 12.3% while refactoring activity collapsed from 25% of changed lines to less than 10%.<sup class="fn" onclick="scrollToFn(4)">4</sup></p>
+
+<hr class="section-break">
+
+<h2 id="s-bottleneck">2. The Verification Bottleneck</h2>
+
+<p>Code generation used to be the bottleneck. AI removed it. But it didn't remove the <em>next</em> bottleneck — it made it worse. Humans can effectively review approximately <strong>400 lines of code per hour</strong> and hit a cognitive wall after roughly 60 minutes of sustained review. These are hard biological limits that have not changed despite AI scaling production by orders of magnitude.<sup class="fn" onclick="scrollToFn(7)">7</sup></p>
+
+<div class="callout callout-teal">
+  <strong>The fundamental asymmetry:</strong> Generation scales with silicon. Verification scales with neurons. Neurons don't get faster.
+</div>
+
+<p>Salesforce Engineering documented this directly: after AI adoption, code volume increased 30%, PRs regularly expanded beyond 20 files and 1,000 lines of change, and review time began to plateau — indicating reviewers were no longer meaningfully engaging with the code.<sup class="fn" onclick="scrollToFn(8)">8</sup></p>
+
+</div>
+
+<!-- SIMULATION 2: Verification Ceiling -->
+<div class="container-wide">
+<div class="sim-card" id="sim2">
+  <div class="sim-header">
+    <div class="sim-header-left">
+      <span class="sim-number">SIM 02</span>
+      <span class="sim-title">Verification Ceiling Function</span>
+    </div>
+    <div class="sim-actions">
+      <button class="sim-btn" onclick="printSim('sim2')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>Export</button>
+      <button class="sim-btn" onclick="shareSim('sim2')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>Share</button>
+    </div>
+  </div>
+  <div class="sim-body">
+    <p class="sim-description">Your team's effective throughput is capped by the lesser of generation capacity and verification capacity. This model shows where the ceiling is for your team size.</p>
+    <div class="sim-presets" id="sim2-presets">
+      <button class="preset-btn active" onclick="loadPreset('sim2','default')">Default</button>
+      <button class="preset-btn" onclick="loadPreset('sim2','startup')">Startup MVP</button>
+      <button class="preset-btn" onclick="loadPreset('sim2','enterprise')">Enterprise pod</button>
+      <button class="preset-btn" onclick="loadPreset('sim2','skeleton')">Skeleton crew</button>
+    </div>
+    <div class="sim-controls">
+      <div class="sim-control"><label>Team size (n)</label><input type="range" min="1" max="12" step="1" value="4" id="s2-n" oninput="updateSim2()"><span class="val" id="s2-n-v">4</span></div>
+      <div class="sim-control"><label>AI velocity (V)</label><input type="range" min="1" max="5" step="0.1" value="2.5" id="s2-vel" oninput="updateSim2()"><span class="val" id="s2-vel-v">2.5×</span></div>
+      <div class="sim-control"><label>Rework rate (%)</label><input type="range" min="5" max="60" step="1" value="25" id="s2-rw" oninput="updateSim2()"><span class="val" id="s2-rw-v">25%</span></div>
+      <div class="sim-control"><label>Review hrs/day</label><input type="range" min="1" max="8" step="0.5" value="4" id="s2-hrs" oninput="updateSim2()"><span class="val" id="s2-hrs-v">4h</span></div>
+    </div>
+    <div class="sim-metrics">
+      <div class="metric-card"><div class="metric-label">Generation capacity</div><div class="metric-value metric-neutral" id="s2-m-gen">—</div><div class="metric-sub">LOC/day</div></div>
+      <div class="metric-card"><div class="metric-label">Verification capacity</div><div class="metric-value metric-neutral" id="s2-m-ver">—</div><div class="metric-sub">LOC/day</div></div>
+      <div class="metric-card"><div class="metric-label">Effective throughput</div><div class="metric-value" id="s2-m-eff">—</div><div class="metric-sub" id="s2-m-constraint">—</div></div>
+    </div>
+    <div class="sim-chart" style="height:300px"><canvas id="s2-chart"></canvas></div>
+    <div class="sim-legend">
+      <span><span class="dot" style="background:#185FA5"></span>Generation capacity</span>
+      <span><span class="dot" style="background:#0F6E56"></span>Verification capacity</span>
+      <span><span class="dot" style="background:#C4420A"></span>Effective throughput</span>
+    </div>
+    <div class="sim-formula-toggle">
+      <button class="formula-toggle-btn" onclick="toggleFormula(this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>Show formula &amp; methodology</button>
+      <div class="sim-formula-content">
+        <div class="formula-block" style="margin:0 0 14px"><div class="formula-main">T_eff = min(G_total, V_total) × (1 − R)</div></div>
+        <p style="font-size:13px;color:var(--text-secondary)"><strong>Generation:</strong> G = n × P_base × V. Base LOC/day = 200 per engineer. <strong>Verification:</strong> V = n_reviewers × 400 LOC/hr × review_hrs × fatigue_decay. Reviewers = floor(n/2). Fatigue decay follows F(d) = 1 − (1 − e^(-hrs/D_max)) × 0.4 where D_max = 4 sustainable hours. Based on Qodo's projection of 40% quality deficit as AI velocity outpaces review capacity.<sup class="fn" onclick="scrollToFn(7)">7</sup></p>
+      </div>
+    </div>
+  </div>
+</div>
+</div>
+
+<div class="container">
+
+<hr class="section-break">
+
+<h2 id="s-simulation">3. The 24-Month Simulation</h2>
+
+<p>Now let's model what happens over time. I'm comparing three team structures building the same product: a <strong>10-person legacy team</strong> (no AI), a <strong>2-person skeleton crew</strong> (heavy AI), and a <strong>4-person expert pod</strong> (the "golden ratio" hypothesis).</p>
+
+<p>Key assumptions grounded in the research: AI quality starts low (high rework) and improves ~25% every 6 months. Human review capacity stays constant. Communication overhead follows Brooks's Law: n(n-1)/2 channels. Rework rate for AI code decreases as AI quality improves.</p>
+
+</div>
+
+<!-- SIMULATION 3: 24-Month -->
+<div class="container-wide">
+<div class="sim-card" id="sim3">
+  <div class="sim-header">
+    <div class="sim-header-left">
+      <span class="sim-number">SIM 03</span>
+      <span class="sim-title">24-Month Team Comparison</span>
+    </div>
+    <div class="sim-actions">
+      <button class="sim-btn" onclick="printSim('sim3')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>Export</button>
+      <button class="sim-btn" onclick="shareSim('sim3')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>Share</button>
+    </div>
+  </div>
+  <div class="sim-body">
+    <p class="sim-description">Watch how three team structures perform over 24 months as AI quality improves but human review capacity stays fixed. Where does the skeleton crew peak? When does the pod overtake?</p>
+    <div class="sim-presets" id="sim3-presets">
+      <button class="preset-btn active" onclick="loadPreset('sim3','default')">Default</button>
+      <button class="preset-btn" onclick="loadPreset('sim3','optimistic')">Optimistic AI</button>
+      <button class="preset-btn" onclick="loadPreset('sim3','pessimistic')">Pessimistic AI</button>
+    </div>
+    <div class="sim-controls">
+      <div class="sim-control"><label>AI improvement rate</label><input type="range" min="10" max="50" step="5" value="25" id="s3-improve" oninput="updateSim3()"><span class="val" id="s3-improve-v">25%</span></div>
+      <div class="sim-control"><label>Communication cost</label><input type="range" min="1" max="8" step="0.5" value="2" id="s3-comm" oninput="updateSim3()"><span class="val" id="s3-comm-v">2%</span></div>
+    </div>
+    <div class="sim-metrics">
+      <div class="metric-card"><div class="metric-label">Legacy (10) @ M24</div><div class="metric-value metric-neutral" id="s3-m-legacy">—</div></div>
+      <div class="metric-card"><div class="metric-label">Skeleton (2) @ M24</div><div class="metric-value" id="s3-m-skel">—</div></div>
+      <div class="metric-card"><div class="metric-label">Pod (4) @ M24</div><div class="metric-value" id="s3-m-pod">—</div></div>
+    </div>
+    <div class="sim-chart" style="height:320px"><canvas id="s3-chart"></canvas></div>
+    <div class="sim-legend">
+      <span><span class="dot" style="background:#6B6B66"></span>Legacy (10 eng, no AI)</span>
+      <span><span class="dot" style="background:#C4420A"></span>Skeleton crew (2 + AI)</span>
+      <span><span class="dot" style="background:#0F6E56"></span>Expert pod (4 + AI)</span>
+    </div>
+    <div class="sim-formula-toggle">
+      <button class="formula-toggle-btn" onclick="toggleFormula(this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>Show formula &amp; methodology</button>
+      <div class="sim-formula-content">
+        <div class="formula-block" style="margin:0 0 14px"><div class="formula-main">O(n,t) = n × P × V(t) × (1−R(t)) × (1−C(n)) × (1−VP(n,t))</div></div>
+        <p style="font-size:13px;color:var(--text-secondary)"><strong>AI quality trajectory:</strong> Q(t) = min(0.10 × 1.25^(t/6), 0.85). Rework R(t) = max(0.15, 1 − Q(t)). <strong>Communication overhead:</strong> C(n) = n(n−1)/2 × c. <strong>Verification penalty:</strong> VP = max(0, (G − V_cap) / G) × 0.4. Based on METR RCT data, DORA longitudinal reports, and CMU's Cursor adoption study.<sup class="fn" onclick="scrollToFn(2)">2</sup><sup class="fn" onclick="scrollToFn(9)">9</sup><sup class="fn" onclick="scrollToFn(10)">10</sup></p>
+      </div>
+    </div>
+  </div>
+</div>
+</div>
+
+<div class="container">
+
+<hr class="section-break">
+
+<h2 id="s-optimal">4. Finding the Optimal Team Size</h2>
+
+<p>This is the model that directly answers "what's my ideal headcount?" It combines all the forces — output, Brooks's Law overhead, verification penalty, and bus factor risk — into a single utility function you can optimize:</p>
+
+</div>
+
+<!-- SIMULATION 4: Optimal Team Size -->
+<div class="container-wide">
+<div class="sim-card" id="sim4">
+  <div class="sim-header">
+    <div class="sim-header-left">
+      <span class="sim-number">SIM 04</span>
+      <span class="sim-title">Optimal Team Size Function</span>
+    </div>
+    <div class="sim-actions">
+      <button class="sim-btn" onclick="printSim('sim4')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>Export</button>
+      <button class="sim-btn" onclick="shareSim('sim4')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>Share</button>
+    </div>
+  </div>
+  <div class="sim-body">
+    <p class="sim-description">This utility function balances effective output, communication overhead, verification penalties, and bus factor risk. The blue dot marks your optimal team size.</p>
+    <div class="sim-presets" id="sim4-presets">
+      <button class="preset-btn active" onclick="loadPreset('sim4','default')">Default</button>
+      <button class="preset-btn" onclick="loadPreset('sim4','startup')">Startup</button>
+      <button class="preset-btn" onclick="loadPreset('sim4','enterprise')">Enterprise</button>
+      <button class="preset-btn" onclick="loadPreset('sim4','highrisk')">Risk-averse</button>
+    </div>
+    <div class="sim-controls">
+      <div class="sim-control"><label>AI velocity (V)</label><input type="range" min="1" max="5" step="0.1" value="2.5" id="s4-vel" oninput="updateSim4()"><span class="val" id="s4-vel-v">2.5×</span></div>
+      <div class="sim-control"><label>Rework rate (%)</label><input type="range" min="5" max="50" step="1" value="22" id="s4-rw" oninput="updateSim4()"><span class="val" id="s4-rw-v">22%</span></div>
+      <div class="sim-control"><label>Comm. cost (c)</label><input type="range" min="0.5" max="8" step="0.5" value="4" id="s4-comm" oninput="updateSim4()"><span class="val" id="s4-comm-v">4%</span></div>
+      <div class="sim-control"><label>Bus factor weight</label><input type="range" min="0" max="5" step="0.25" value="2" id="s4-bus" oninput="updateSim4()"><span class="val" id="s4-bus-v">2.0</span></div>
+    </div>
+    <div class="sim-metrics">
+      <div class="metric-card" style="border:2px solid var(--accent);background:var(--accent-light)"><div class="metric-label">Optimal team size</div><div class="metric-value" id="s4-m-best" style="color:var(--accent)">—</div></div>
+      <div class="metric-card"><div class="metric-label">Peak utility</div><div class="metric-value metric-neutral" id="s4-m-util">—</div></div>
+      <div class="metric-card"><div class="metric-label">Utility at n=2</div><div class="metric-value metric-neutral" id="s4-m-u2">—</div></div>
+    </div>
+    <div class="sim-chart" style="height:320px"><canvas id="s4-chart"></canvas></div>
+    <div class="sim-legend">
+      <span><span class="dot" style="background:#0F6E56"></span>Effective output</span>
+      <span><span class="dot" style="background:#6B6B66"></span>Comm. overhead</span>
+      <span><span class="dot" style="background:#C4420A"></span>Verification penalty</span>
+      <span><span class="dot" style="background:#854F0B"></span>Bus factor cost</span>
+      <span><span class="dot" style="background:#185FA5"></span>Net utility U(n)</span>
+    </div>
+    <div class="sim-formula-toggle">
+      <button class="formula-toggle-btn" onclick="toggleFormula(this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>Show formula &amp; methodology</button>
+      <div class="sim-formula-content">
+        <div class="formula-block" style="margin:0 0 14px"><div class="formula-main">U(n) = n·P·V·(1−R) − n(n−1)/2·c − max(0, G_n−V_n)·λ − k/n</div></div>
+        <p style="font-size:13px;color:var(--text-secondary)">Derived from Hackman & Vidmar's optimal team size research (4.6 members),<sup class="fn" onclick="scrollToFn(11)">11</sup> Brooks's Law communication overhead, and the verification ceiling model. The bus factor term k/n captures the catastrophic risk of losing 1 member in a 2-person team versus the manageable impact in a 4+ person team. The Scrum Guide recommends 3–9 developers; Amazon's two-pizza teams land at 4–6.<sup class="fn" onclick="scrollToFn(12)">12</sup></p>
+      </div>
+    </div>
+  </div>
+</div>
+</div>
+
+<div class="container">
+
+<hr class="section-break">
+
+<h2 id="s-risk">5. Risk Analysis: Model Collapse &amp; Code Quality Decay</h2>
+
+<p>A landmark 2024 paper in <em>Nature</em> by Shumailov et al. demonstrated that AI models trained on recursively generated data suffer <strong>irreversible quality degradation</strong> — a phenomenon they termed "model collapse."<sup class="fn" onclick="scrollToFn(13)">13</sup> AI-generated code now constitutes 25–42% of committed code at major companies — and these repositories become training data for the next generation of code models.</p>
+
+<p>Anthropic's 2026 RCT found AI-assisted junior engineers scored <strong>17% lower on comprehension quizzes</strong>,<sup class="fn" onclick="scrollToFn(14)">14</sup> and MIT Media Lab's EEG study showed LLM users displayed the weakest neural connectivity patterns. The researchers introduced the concept of <strong>"cognitive debt"</strong> — the delayed cost to attention, learning, and mental health from chronic AI reliance.<sup class="fn" onclick="scrollToFn(15)">15</sup></p>
+
+</div>
+
+<!-- SIMULATION 5: Code Quality Decay -->
+<div class="container-wide">
+<div class="sim-card" id="sim5">
+  <div class="sim-header">
+    <div class="sim-header-left">
+      <span class="sim-number">SIM 05</span>
+      <span class="sim-title">Code Quality Decay Function</span>
+    </div>
+    <div class="sim-actions">
+      <button class="sim-btn" onclick="printSim('sim5')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>Export</button>
+      <button class="sim-btn" onclick="shareSim('sim5')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>Share</button>
+    </div>
+  </div>
+  <div class="sim-body">
+    <p class="sim-description">Models how code quality evolves over 24 months as AI-generated code accumulates. Higher review intensity slows the decay — but can the 2-person team keep up?</p>
+    <div class="sim-presets" id="sim5-presets">
+      <button class="preset-btn active" onclick="loadPreset('sim5','default')">Default</button>
+      <button class="preset-btn" onclick="loadPreset('sim5','careful')">Careful team</button>
+      <button class="preset-btn" onclick="loadPreset('sim5','reckless')">Move fast</button>
+    </div>
+    <div class="sim-controls">
+      <div class="sim-control"><label>AI code growth (%/mo)</label><input type="range" min="1" max="8" step="0.5" value="3" id="s5-alpha" oninput="updateSim5()"><span class="val" id="s5-alpha-v">3%</span></div>
+      <div class="sim-control"><label>Decay coefficient (β)</label><input type="range" min="0.5" max="4" step="0.1" value="1.5" id="s5-beta" oninput="updateSim5()"><span class="val" id="s5-beta-v">1.5</span></div>
+      <div class="sim-control"><label>Review effectiveness (γ)</label><input type="range" min="0" max="0.5" step="0.01" value="0.25" id="s5-gamma" oninput="updateSim5()"><span class="val" id="s5-gamma-v">0.25</span></div>
+    </div>
+    <div class="sim-metrics">
+      <div class="metric-card"><div class="metric-label">Quality @ M12 (pod)</div><div class="metric-value" id="s5-m-m12">—</div></div>
+      <div class="metric-card"><div class="metric-label">Quality @ M24 (pod)</div><div class="metric-value" id="s5-m-m24">—</div></div>
+      <div class="metric-card"><div class="metric-label">Danger month (2-person)</div><div class="metric-value" id="s5-m-danger">—</div></div>
+    </div>
+    <div class="sim-chart" style="height:300px"><canvas id="s5-chart"></canvas></div>
+    <div class="sim-legend">
+      <span><span class="dot" style="background:#C4420A"></span>2-person team (50% review)</span>
+      <span><span class="dot" style="background:#0F6E56"></span>4-person team (50% review)</span>
+      <span><span class="dot" style="background:#185FA5"></span>4-person team (75% review)</span>
+      <span><span class="dot" style="background:#6B6B66"></span>Danger threshold (0.6)</span>
+    </div>
+    <div class="sim-formula-toggle">
+      <button class="formula-toggle-btn" onclick="toggleFormula(this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>Show formula &amp; methodology</button>
+      <div class="sim-formula-content">
+        <div class="formula-block" style="margin:0 0 14px"><div class="formula-main">Q(t) = Q₀ × e^(−β × α(t)) + γ × (n_r / n)</div></div>
+        <p style="font-size:13px;color:var(--text-secondary)">Based on GitClear's analysis of 211M changed lines (code churn doubled 2021–2024),<sup class="fn" onclick="scrollToFn(4)">4</sup> CMU's Cursor study (static analysis warnings +30%, complexity +41% persisting after velocity gains faded),<sup class="fn" onclick="scrollToFn(10)">10</sup> and Shumailov et al.'s model collapse research.<sup class="fn" onclick="scrollToFn(13)">13</sup> The 2-person team additionally suffers compounding reviewer fatigue (decay factor 1 − t × 0.02).</p>
+      </div>
+    </div>
+  </div>
+</div>
+</div>
+
+<div class="container">
+
+<hr class="section-break">
+
+<h2 id="s-headcount">6. The Headcount Question: Jevons Paradox</h2>
+
+<p>Most headcount reduction calculations ignore the Jevons Paradox: when AI makes development cheaper, demand for software <em>expands</em>, partially offsetting efficiency gains. A February 2026 Fortune analysis of 6,000 executives found nearly 90% reporting no measurable AI impact on employment or productivity.<sup class="fn" onclick="scrollToFn(16)">16</sup> Google's Sundar Pichai revealed 25% of Google's code is now AI-assisted, but the company is <em>hiring more engineers</em>, not fewer.</p>
+
+</div>
+
+<!-- SIMULATION 6: Jevons Paradox -->
+<div class="container-wide">
+<div class="sim-card" id="sim6">
+  <div class="sim-header">
+    <div class="sim-header-left">
+      <span class="sim-number">SIM 06</span>
+      <span class="sim-title">Headcount Reduction (Jevons Paradox)</span>
+    </div>
+    <div class="sim-actions">
+      <button class="sim-btn" onclick="printSim('sim6')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9V2h12v7"/><path d="M6 18H4a2 2 0 01-2-2v-5a2 2 0 012-2h16a2 2 0 012 2v5a2 2 0 01-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>Export</button>
+      <button class="sim-btn" onclick="shareSim('sim6')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><line x1="8.59" y1="13.51" x2="15.42" y2="17.49"/><line x1="15.41" y1="6.51" x2="8.59" y2="10.49"/></svg>Share</button>
+    </div>
+  </div>
+  <div class="sim-body">
+    <p class="sim-description">The naive "40% efficiency = fire 40% of people" calculation ignores demand elasticity. This model shows the true headcount adjustment when new demand absorbs efficiency gains.</p>
+    <div class="sim-presets" id="sim6-presets">
+      <button class="preset-btn active" onclick="loadPreset('sim6','default')">Default</button>
+      <button class="preset-btn" onclick="loadPreset('sim6','naive')">Naive (no demand)</button>
+      <button class="preset-btn" onclick="loadPreset('sim6','klarna')">Klarna scenario</button>
+      <button class="preset-btn" onclick="loadPreset('sim6','google')">Google scenario</button>
+    </div>
+    <div class="sim-controls">
+      <div class="sim-control"><label>Current headcount</label><input type="range" min="5" max="100" step="1" value="20" id="s6-h0" oninput="updateSim6()"><span class="val" id="s6-h0-v">20</span></div>
+      <div class="sim-control"><label>AI efficiency gain (%)</label><input type="range" min="5" max="80" step="5" value="40" id="s6-eff" oninput="updateSim6()"><span class="val" id="s6-eff-v">40%</span></div>
+      <div class="sim-control"><label>Demand elasticity (ε)</label><input type="range" min="0" max="1.5" step="0.05" value="0.6" id="s6-eps" oninput="updateSim6()"><span class="val" id="s6-eps-v">0.60</span></div>
+    </div>
+    <div class="sim-metrics">
+      <div class="metric-card"><div class="metric-label">Naive reduction</div><div class="metric-value metric-negative" id="s6-m-naive">—</div></div>
+      <div class="metric-card"><div class="metric-label">Jevons-adjusted</div><div class="metric-value metric-neutral" id="s6-m-adj">—</div></div>
+      <div class="metric-card"><div class="metric-label">Demand absorbed</div><div class="metric-value" id="s6-m-absorbed" style="color:var(--blue)">—</div></div>
+    </div>
+    <div class="sim-chart" style="height:280px"><canvas id="s6-chart"></canvas></div>
+    <div class="sim-legend">
+      <span><span class="dot" style="background:#C4420A"></span>Naive headcount</span>
+      <span><span class="dot" style="background:#0F6E56"></span>Jevons-adjusted</span>
+      <span><span class="dot" style="background:#185FA5"></span>New demand (absorbed)</span>
+    </div>
+    <div class="sim-formula-toggle">
+      <button class="formula-toggle-btn" onclick="toggleFormula(this)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="9 18 15 12 9 6"/></svg>Show formula &amp; methodology</button>
+      <div class="sim-formula-content">
+        <div class="formula-block" style="margin:0 0 14px"><div class="formula-main">ΔH = H₀ × (1 − E_ai / (1 + ε × E_ai))</div></div>
+        <p style="font-size:13px;color:var(--text-secondary)">Klarna cut from 5,500 to 3,400 before their CEO admitted it "went too far."<sup class="fn" onclick="scrollToFn(17)">17</sup> Deloitte's 2026 survey found 70% of tech leaders plan to grow teams despite AI.<sup class="fn" onclick="scrollToFn(18)">18</sup> Nobel laureate Daron Acemoglu projects only 0.5% TFP growth from AI.<sup class="fn" onclick="scrollToFn(16)">16</sup> The Jevons Paradox: when a resource becomes cheaper to use, total consumption often increases rather than decreases.</p>
+      </div>
+    </div>
+  </div>
+</div>
+</div>
+
+<div class="container">
+
+<hr class="section-break">
+
+<h2 id="s-evidence">7. The Evidence Base</h2>
+
+<p>The pattern across every rigorous study is striking: a persistent gap between what developers <em>perceive</em> and what's <em>measured</em>.</p>
+
+<table class="data-table">
+<thead><tr><th>Source</th><th>Finding</th><th>Implication</th></tr></thead>
+<tbody>
+<tr><td>METR 2025 (RCT, n=16)<sup class="fn" onclick="scrollToFn(2)">2</sup></td><td>AI made experienced devs 19% slower despite perceived 20% speedup</td><td>Perception is dangerously unreliable</td></tr>
+<tr><td>DORA 2024 (n=39,000)<sup class="fn" onclick="scrollToFn(9)">9</sup></td><td>Each 25% AI adoption → 1.5% speed dip, 7.2% stability drop</td><td>AI amplifies existing dysfunction</td></tr>
+<tr><td>CodeRabbit (470 PRs)<sup class="fn" onclick="scrollToFn(3)">3</sup></td><td>AI code: 1.7× issues, 8× performance bugs</td><td>Review capacity is non-negotiable</td></tr>
+<tr><td>CMU Cursor study<sup class="fn" onclick="scrollToFn(10)">10</sup></td><td>281% LOC spike month 1, baseline by month 3, quality stayed degraded</td><td>Velocity gains are transient, quality costs persist</td></tr>
+<tr><td>Sonar 2026 (1,100 devs)<sup class="fn" onclick="scrollToFn(5)">5</sup></td><td>96% distrust AI code, only 48% verify it</td><td>The verification gap is real</td></tr>
+<tr><td>Fortune/NBER 2026<sup class="fn" onclick="scrollToFn(16)">16</sup></td><td>90% of 6,000 CEOs say AI had no measurable productivity impact</td><td>Macro-level Solow Paradox 2.0</td></tr>
+</tbody>
+</table>
+
+<hr class="section-break">
+
+<h2 id="s-conclusion">8. Conclusion: The Paradox Resolves Through Context</h2>
+
+<p><strong>The 2-person skeleton crew is not mathematically wrong — it's contextually limited.</strong> It excels for prototyping and MVPs where speed of iteration matters more than sustained quality. But it hits a wall when the verification bottleneck becomes binding, which the simulation shows happening around month 8–10 for any non-trivial production system.</p>
+
+<p><strong>The 4-person expert pod isn't magic — it's structurally resilient.</strong> Its advantage isn't that 4 > 2 (trivially true). It's that 4 humans can distribute verification load, maintain cognitive sharpness through role rotation, survive key-person loss, and sustain delivery over 24+ months.</p>
+
+<div class="callout">
+  <strong>The binding constraint on AI-augmented teams is not technical but cognitive.</strong> The verification bottleneck, the perception gap, cognitive debt, and skill atrophy are fundamentally human limitations that AI acceleration actively worsens. The faster AI generates code, the more valuable slow, careful human judgment becomes.
+</div>
+
+<p><strong>The future belongs not to the fastest teams, but to the most discerning ones.</strong></p>
+
+<!-- CTA Section -->
+<div class="cta-section">
+  <h3>Found this useful?</h3>
+  <p>Share the simulations with your team. Plug in your own numbers. The models are designed to be tweaked, exported, and used in your next planning conversation.</p>
+  <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap">
+    <button class="share-btn linkedin" onclick="shareLinkedIn()"><svg viewBox="0 0 24 24" fill="currentColor" style="width:16px;height:16px"><path d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286zM5.337 7.433c-1.144 0-2.063-.926-2.063-2.065 0-1.138.92-2.063 2.063-2.063 1.14 0 2.064.925 2.064 2.063 0 1.139-.925 2.065-2.064 2.065zm1.782 13.019H3.555V9h3.564v11.452zM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003z"/></svg>Share on LinkedIn</button>
+    <button class="share-btn discuss" onclick="discussLinkedIn()">Join the discussion</button>
+    <button class="share-btn" onclick="shareTwitter()">Share on X</button>
+    <button class="share-btn" onclick="copyLink()"><span id="copyText2">Copy link</span></button>
+  </div>
+</div>
+
+</div><!-- close container -->
+
+<!-- Footnotes -->
+<div class="container">
+<div class="footnotes" id="footnotes">
+  <h2>References &amp; Sources</h2>
+  <div class="footnote-item" id="fn-1"><span class="fn-num">[1]</span> DX Research AI Measurement Framework, 2026. 121,000+ developers surveyed; 93% use AI, ~10% net productivity gain. <a href="https://getdx.com/blog/ai-measurement-hub/" target="_blank">getdx.com</a></div>
+  <div class="footnote-item" id="fn-2"><span class="fn-num">[2]</span> METR, "Measuring the Impact of Early-2025 AI on Experienced Open-Source Developer Productivity," 2025. RCT with 16 devs: 19% actual slowdown vs. 20% perceived speedup. <a href="https://metr.org/blog/2025-07-10-early-2025-ai-experienced-os-dev-study/" target="_blank">metr.org</a> · <a href="https://arxiv.org/abs/2507.09089" target="_blank">arXiv:2507.09089</a></div>
+  <div class="footnote-item" id="fn-3"><span class="fn-num">[3]</span> CodeRabbit, "State of AI vs Human Code Generation Report," 2025. 470 PRs: AI code produces 1.7× more issues, 8× more performance bugs. <a href="https://www.coderabbit.ai/blog/state-of-ai-vs-human-code-generation-report" target="_blank">coderabbit.ai</a></div>
+  <div class="footnote-item" id="fn-4"><span class="fn-num">[4]</span> GitClear, "AI Copilot Code Quality: 2025 Data," 2025. 211M changed lines: code churn doubled, copy-paste up 48%, refactoring down 60%. <a href="https://www.gitclear.com/ai_assistant_code_quality_2025_research" target="_blank">gitclear.com</a></div>
+  <div class="footnote-item" id="fn-5"><span class="fn-num">[5]</span> Sonar, "Critical Verification Gap in AI Coding," 2026. 1,100 developers: 96% distrust, only 48% verify. <a href="https://www.sonarsource.com/company/press-releases/sonar-data-reveals-critical-verification-gap-in-ai-coding/" target="_blank">sonarsource.com</a></div>
+  <div class="footnote-item" id="fn-6"><span class="fn-num">[6]</span> InfoQ, "AI-Generated Code Creates New Wave of Technical Debt," 2025. <a href="https://www.infoq.com/news/2025/11/ai-code-technical-debt/" target="_blank">infoq.com</a></div>
+  <div class="footnote-item" id="fn-7"><span class="fn-num">[7]</span> Qodo, "Best Automated Code Review Tools for Enterprise," 2026. Projects 40% quality deficit as AI generation outpaces review. <a href="https://www.qodo.ai/blog/best-automated-code-review-tools-2026/" target="_blank">qodo.ai</a></div>
+  <div class="footnote-item" id="fn-8"><span class="fn-num">[8]</span> Salesforce Engineering, "Scaling Code Reviews: Adapting to a Surge in AI-Generated Code," 2025. <a href="https://engineering.salesforce.com/scaling-code-reviews-adapting-to-a-surge-in-ai-generated-code/" target="_blank">engineering.salesforce.com</a></div>
+  <div class="footnote-item" id="fn-9"><span class="fn-num">[9]</span> Google Cloud DORA Report, 2024 & 2025. 39,000+ respondents (2024), 5,000 (2025). <a href="https://cloud.google.com/blog/products/ai-machine-learning/announcing-the-2025-dora-report" target="_blank">cloud.google.com</a></div>
+  <div class="footnote-item" id="fn-10"><span class="fn-num">[10]</span> Carnegie Mellon University, study of 807 GitHub repos adopting Cursor vs. 1,380 controls. 281% LOC spike, baseline reversion by M3, persistent quality issues. <a href="https://blog.robbowley.net/2025/12/04/ai-is-still-making-code-worse-a-new-cmu-study-confirms/" target="_blank">Summary</a></div>
+  <div class="footnote-item" id="fn-11"><span class="fn-num">[11]</span> Hackman & Vidmar, "Effects of Size and Task Type on Group Performance," 1970. Optimal satisfaction at 4.6 members.</div>
+  <div class="footnote-item" id="fn-12"><span class="fn-num">[12]</span> Optimum Partners, "Engineering Management 2026: Structuring an AI-Native Team." Centaur Pod model. <a href="https://optimumpartners.com/insight/engineering-management-2026-how-to-structure-an-ai-native-team/" target="_blank">optimumpartners.com</a></div>
+  <div class="footnote-item" id="fn-13"><span class="fn-num">[13]</span> Shumailov et al., "AI models collapse when trained on recursively generated data," <em>Nature</em>, 2024. <a href="https://www.nature.com/articles/s41586-024-07566-y" target="_blank">DOI: 10.1038/s41586-024-07566-y</a></div>
+  <div class="footnote-item" id="fn-14"><span class="fn-num">[14]</span> Anthropic Research, "How AI Assistance Impacts the Formation of Coding Skills," 2026. 52 junior engineers, 17% lower comprehension. <a href="https://www.anthropic.com/research/AI-assistance-coding-skills" target="_blank">anthropic.com</a></div>
+  <div class="footnote-item" id="fn-15"><span class="fn-num">[15]</span> MIT Media Lab, "Your Brain on ChatGPT: Accumulation of Cognitive Debt," 2025. EEG study, n=54. <a href="https://arxiv.org/abs/2506.08872" target="_blank">arXiv:2506.08872</a></div>
+  <div class="footnote-item" id="fn-16"><span class="fn-num">[16]</span> Fortune, "AI Productivity Paradox," Feb 2026. NBER study of 6,000 executives. Acemoglu: 0.5% TFP growth. <a href="https://fortune.com/2026/02/17/ai-productivity-paradox-ceo-study-robert-solow-information-technology-age/" target="_blank">fortune.com</a></div>
+  <div class="footnote-item" id="fn-17"><span class="fn-num">[17]</span> CNBC, May 2025: Klarna 40% workforce cut. CEO later admitted "went too far" and resumed hiring. <a href="https://www.cnbc.com/2025/05/14/klarna-ceo-says-ai-helped-company-shrink-workforce-by-40percent.html" target="_blank">cnbc.com</a></div>
+  <div class="footnote-item" id="fn-18"><span class="fn-num">[18]</span> Deloitte Insights, "The Great Rebuild: Architecting an AI-native Tech Organization," 2026. 70% plan to grow teams. <a href="https://www.deloitte.com/us/en/insights/topics/technology-management/tech-trends/2026/ai-future-it-function.html" target="_blank">deloitte.com</a></div>
+</div>
+</div>
+
+<!-- Footer -->
+<footer class="site-footer">
+  <div class="container">
+    <div class="footer-name">Hilmi Tolga Sahin</div>
+    <p style="margin-top:6px">Curious, Engineer, Maker, Mathematician. In That Order...</p>
+    <div class="footer-links">
+      <a href="https://www.linkedin.com/in/htolgasahin/" target="_blank">LinkedIn</a>
+      <a href="#" onclick="discussLinkedIn();return false;">Discuss this article</a>
+      <a href="#" onclick="window.scrollTo({top:0,behavior:'smooth'});return false;">Back to top</a>
+    </div>
+    <p style="margin-top:20px;font-size:11px;color:var(--text-tertiary)">fastnotenough.com · Built with math, caffeine, and a healthy distrust of velocity metrics.</p>
+  </div>
+</footer>
+
+<script>
+// ========== GLOBAL UTILS ==========
+const dark = window.matchMedia('(prefers-color-scheme:dark)').matches;
+const C = { accent:'#C4420A', teal:'#0F6E56', blue:'#185FA5', gray:'#6B6B66', amber:'#854F0B', purple:'#534AB7' };
+if(dark){ C.accent='#E8593C'; C.teal='#5DCAA5'; C.blue='#85B7EB'; C.gray='#A3A39D'; C.amber='#FAC775'; C.purple='#AFA9EC'; }
+const gridColor = dark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)';
+const chartDefaults = { responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false},tooltip:{mode:'index',intersect:false}}, scales:{x:{grid:{display:false}},y:{grid:{color:gridColor}}} };
+let charts = {};
+
+function scrollToFn(n){ document.getElementById('fn-'+n)?.scrollIntoView({behavior:'smooth',block:'center'}); }
+function toggleFormula(btn){ btn.classList.toggle('open'); btn.nextElementSibling.classList.toggle('open'); }
+
+// Sticky header
+let lastScroll = 0;
+window.addEventListener('scroll', () => {
+  const s = window.scrollY;
+  document.getElementById('stickyHeader').classList.toggle('visible', s > 400);
+  lastScroll = s;
+});
+
+// Share functions
+function shareLinkedIn(){ window.open('https://www.linkedin.com/sharing/share-offsite/?url='+encodeURIComponent(location.href),'_blank'); }
+function shareTwitter(){ window.open('https://twitter.com/intent/tweet?text='+encodeURIComponent('Fast Is Not Enough — Why AI makes teams faster but not better. Interactive simulations inside. ')+encodeURIComponent(location.href),'_blank'); }
+function copyLink(){ navigator.clipboard.writeText(location.href); document.getElementById('copyText').textContent='Copied!'; setTimeout(()=>document.getElementById('copyText').textContent='Copy link',2000); }
+function discussLinkedIn(){ window.open('https://www.linkedin.com/in/htolgasahin/','_blank'); }
+
+function shareSim(id){
+  const url = location.href.split('#')[0]+'#'+id;
+  navigator.clipboard.writeText(url);
+  alert('Simulation link copied to clipboard!');
+}
+
+function printSim(id){
+  const el = document.getElementById(id);
+  html2canvas(el, {backgroundColor: dark?'#1A1A18':'#FFFFFF', scale:2}).then(canvas => {
+    const link = document.createElement('a');
+    link.download = 'fastnotenough-'+id+'.png';
+    link.href = canvas.toDataURL();
+    link.click();
+  });
+}
+
+// ========== PRESETS ==========
+const presets = {
+  sim1: {
+    default: { vel:2.0, rw:25 },
+    conservative: { vel:1.3, rw:15 },
+    aggressive: { vel:4.0, rw:40 },
+    highRework: { vel:3.0, rw:55 }
+  },
+  sim2: {
+    default: { n:4, vel:2.5, rw:25, hrs:4 },
+    startup: { n:3, vel:3.0, rw:30, hrs:5 },
+    enterprise: { n:6, vel:2.0, rw:18, hrs:3 },
+    skeleton: { n:2, vel:3.5, rw:35, hrs:6 }
+  },
+  sim3: {
+    default: { improve:25, comm:2 },
+    optimistic: { improve:45, comm:1.5 },
+    pessimistic: { improve:12, comm:4 }
+  },
+  sim4: {
+    default: { vel:2.5, rw:22, comm:4, bus:2 },
+    startup: { vel:3.5, rw:30, comm:2, bus:0.5 },
+    enterprise: { vel:2.0, rw:18, comm:5, bus:4 },
+    highrisk: { vel:2.5, rw:22, comm:4, bus:5 }
+  },
+  sim5: {
+    default: { alpha:3, beta:1.5, gamma:0.25 },
+    careful: { alpha:2, beta:1.0, gamma:0.4 },
+    reckless: { alpha:6, beta:2.5, gamma:0.1 }
+  },
+  sim6: {
+    default: { h0:20, eff:40, eps:0.6 },
+    naive: { h0:20, eff:40, eps:0 },
+    klarna: { h0:55, eff:40, eps:0.1 },
+    google: { h0:30, eff:30, eps:1.2 }
+  }
+};
+
+function loadPreset(sim, preset){
+  const p = presets[sim][preset];
+  document.querySelectorAll('#'+sim+'-presets .preset-btn').forEach(b=>b.classList.remove('active'));
+  event.target.classList.add('active');
+  const map = {
+    sim1:{vel:'s1-vel',rw:'s1-rw'},
+    sim2:{n:'s2-n',vel:'s2-vel',rw:'s2-rw',hrs:'s2-hrs'},
+    sim3:{improve:'s3-improve',comm:'s3-comm'},
+    sim4:{vel:'s4-vel',rw:'s4-rw',comm:'s4-comm',bus:'s4-bus'},
+    sim5:{alpha:'s5-alpha',beta:'s5-beta',gamma:'s5-gamma'},
+    sim6:{h0:'s6-h0',eff:'s6-eff',eps:'s6-eps'}
+  };
+  for(const [k,id] of Object.entries(map[sim])){ if(p[k]!==undefined) document.getElementById(id).value=p[k]; }
+  const fns = {sim1:updateSim1,sim2:updateSim2,sim3:updateSim3,sim4:updateSim4,sim5:updateSim5,sim6:updateSim6};
+  fns[sim]();
+}
+
+// ========== SIM 1: Effective Output ==========
+function updateSim1(){
+  const V = +document.getElementById('s1-vel').value;
+  const R = +document.getElementById('s1-rw').value/100;
+  document.getElementById('s1-vel-v').textContent = V.toFixed(1)+'×';
+  document.getElementById('s1-rw-v').textContent = Math.round(R*100)+'%';
+  const rates = Array.from({length:17},(_,i)=>i*5);
+  const noAI = rates.map(r=>(1*(1-r/100)).toFixed(3)*1);
+  const withAI = rates.map(r=>(V*(1-r/100)).toFixed(3)*1);
+  const noAIat = 1*(1-R);
+  const aiAt = V*(1-R);
+  document.getElementById('s1-m-noai').textContent = noAIat.toFixed(2);
+  const aiEl = document.getElementById('s1-m-ai');
+  aiEl.textContent = aiAt.toFixed(2);
+  aiEl.className = 'metric-value '+(aiAt>noAIat?'metric-positive':'metric-negative');
+  const delta = aiAt - noAIat;
+  const dEl = document.getElementById('s1-m-delta');
+  dEl.textContent = (delta>0?'+':'')+delta.toFixed(2);
+  dEl.className = 'metric-value '+(delta>0?'metric-positive':'metric-negative');
+  if(charts.s1) charts.s1.destroy();
+  charts.s1 = new Chart(document.getElementById('s1-chart'),{type:'line',data:{labels:rates.map(r=>r+'%'),datasets:[
+    {label:'No AI',data:noAI,borderColor:C.gray,borderWidth:2,borderDash:[6,3],tension:0.3,pointRadius:0,fill:false},
+    {label:'AI-assisted',data:withAI,borderColor:C.teal,borderWidth:2.5,tension:0.3,pointRadius:0,backgroundColor:dark?'rgba(93,202,165,0.08)':'rgba(15,110,86,0.08)',fill:true}
+  ]},options:{...chartDefaults,scales:{x:{grid:{display:false},title:{display:true,text:'Rework rate (R)',font:{size:12}}},y:{min:0,grid:{color:gridColor},title:{display:true,text:'Effective output',font:{size:12}}}}}});
+}
+
+// ========== SIM 2: Verification Ceiling ==========
+function updateSim2(){
+  const n=+document.getElementById('s2-n').value, V=+document.getElementById('s2-vel').value, R=+document.getElementById('s2-rw').value/100, hrs=+document.getElementById('s2-hrs').value;
+  document.getElementById('s2-n-v').textContent=n;
+  document.getElementById('s2-vel-v').textContent=V.toFixed(1)+'×';
+  document.getElementById('s2-rw-v').textContent=Math.round(R*100)+'%';
+  document.getElementById('s2-hrs-v').textContent=hrs+'h';
+  const sizes=Array.from({length:12},(_,i)=>i+1), gen=[],ver=[],eff=[];
+  sizes.forEach(sz=>{
+    const g=sz*200*V;
+    const rv=Math.max(1,Math.floor(sz/2));
+    const fm=1-(1-Math.exp(-hrs/4))*0.4;
+    const v=rv*400*hrs*fm;
+    gen.push(Math.round(g)); ver.push(Math.round(v)); eff.push(Math.round(Math.min(g,v)*(1-R)));
+  });
+  const idx=n-1;
+  document.getElementById('s2-m-gen').textContent=gen[idx].toLocaleString();
+  document.getElementById('s2-m-ver').textContent=ver[idx].toLocaleString();
+  document.getElementById('s2-m-eff').textContent=eff[idx].toLocaleString();
+  const constrained=gen[idx]>ver[idx];
+  const cEl=document.getElementById('s2-m-constraint');
+  cEl.textContent=constrained?'⚠ Verification-constrained':'✓ Generation-constrained';
+  cEl.style.color=constrained?C.accent:C.teal;
+  document.getElementById('s2-m-eff').className='metric-value '+(constrained?'metric-negative':'metric-positive');
+  if(charts.s2) charts.s2.destroy();
+  charts.s2 = new Chart(document.getElementById('s2-chart'),{type:'line',data:{labels:sizes.map(s=>s),datasets:[
+    {label:'Generation',data:gen,borderColor:C.blue,borderWidth:2,tension:0.3,pointRadius:sizes.map((s,i)=>i===idx?6:0),pointBackgroundColor:C.blue},
+    {label:'Verification',data:ver,borderColor:C.teal,borderWidth:2,tension:0.3,pointRadius:sizes.map((s,i)=>i===idx?6:0),pointBackgroundColor:C.teal},
+    {label:'Effective',data:eff,borderColor:C.accent,borderWidth:2.5,tension:0.3,pointRadius:sizes.map((s,i)=>i===idx?6:0),pointBackgroundColor:C.accent,borderDash:[6,3]}
+  ]},options:{...chartDefaults,scales:{x:{grid:{display:false},title:{display:true,text:'Team size',font:{size:12}}},y:{min:0,grid:{color:gridColor},title:{display:true,text:'LOC/day',font:{size:12}}}}}});
+}
+
+// ========== SIM 3: 24-Month ==========
+function updateSim3(){
+  const impRate=+document.getElementById('s3-improve').value/100, commCost=+document.getElementById('s3-comm').value/100;
+  document.getElementById('s3-improve-v').textContent=Math.round(impRate*100)+'%';
+  document.getElementById('s3-comm-v').textContent=Math.round(commCost*100)+'%';
+  const months=Array.from({length:25},(_,i)=>i);
+  function sim(n,hasAI,aiMult){
+    return months.map(m=>{
+      const comm=(n*(n-1)/2)*commCost;
+      const q=hasAI?Math.min(0.1*Math.pow(1+impRate,m/6),0.85):0;
+      const vel=hasAI?aiMult:1;
+      const rw=hasAI?Math.max(0.15,1-q):0.12;
+      const dailyAI=hasAI?n*vel*800:0;
+      const rv=hasAI?Math.max(1,Math.floor(n*0.5)):0;
+      const cap=rv*3200;
+      const vp=hasAI&&dailyAI>cap?(dailyAI-cap)/dailyAI*0.4:0;
+      return Math.round(n*vel*(1-rw)*(1-comm)*(1-vp)*100)/100;
+    });
+  }
+  const legacy=sim(10,false,1), skel=sim(2,true,3), pod=sim(4,true,2.5);
+  document.getElementById('s3-m-legacy').textContent=legacy[24].toFixed(1);
+  document.getElementById('s3-m-skel').textContent=skel[24].toFixed(1);
+  document.getElementById('s3-m-pod').textContent=pod[24].toFixed(1);
+  document.getElementById('s3-m-skel').className='metric-value '+(skel[24]>pod[24]?'metric-positive':'metric-negative');
+  document.getElementById('s3-m-pod').className='metric-value metric-positive';
+  if(charts.s3) charts.s3.destroy();
+  charts.s3 = new Chart(document.getElementById('s3-chart'),{type:'line',data:{labels:months.map(m=>'M'+m),datasets:[
+    {label:'Legacy',data:legacy,borderColor:C.gray,borderWidth:2,borderDash:[6,3],tension:0.3,pointRadius:0},
+    {label:'Skeleton',data:skel,borderColor:C.accent,borderWidth:2.5,tension:0.3,pointRadius:0},
+    {label:'Pod',data:pod,borderColor:C.teal,borderWidth:2.5,tension:0.3,pointRadius:0}
+  ]},options:{...chartDefaults,scales:{x:{grid:{display:false},title:{display:true,text:'Month',font:{size:12}},ticks:{autoSkip:true,maxTicksLimit:13}},y:{min:0,grid:{color:gridColor},title:{display:true,text:'Effective output',font:{size:12}}}}}});
+}
+
+// ========== SIM 4: Optimal Team Size ==========
+function updateSim4(){
+  const V=+document.getElementById('s4-vel').value, R=+document.getElementById('s4-rw').value/100, c=+document.getElementById('s4-comm').value/100, k=+document.getElementById('s4-bus').value;
+  document.getElementById('s4-vel-v').textContent=V.toFixed(1)+'×';
+  document.getElementById('s4-rw-v').textContent=Math.round(R*100)+'%';
+  document.getElementById('s4-comm-v').textContent=Math.round(c*100)+'%';
+  document.getElementById('s4-bus-v').textContent=k.toFixed(2);
+  const sizes=Array.from({length:12},(_,i)=>i+1), output=[],comm=[],verPen=[],busCost=[],utility=[];
+  sizes.forEach(n=>{
+    const eff=n*V*(1-R);
+    const brooks=(n*(n-1)/2)*c;
+    const gen=n*V*200;
+    const rv=Math.max(1,Math.floor(n/2));
+    const ver=rv*400*4;
+    const vp=Math.max(0,gen-ver)*0.15/1000;
+    const bf=k/n;
+    output.push(Math.round(eff*100)/100);
+    comm.push(Math.round(brooks*100)/100);
+    verPen.push(Math.round(vp*100)/100);
+    busCost.push(Math.round(bf*100)/100);
+    utility.push(Math.round((eff-brooks-vp-bf)*100)/100);
+  });
+  const bestIdx=utility.indexOf(Math.max(...utility));
+  document.getElementById('s4-m-best').textContent=sizes[bestIdx]+' engineers';
+  document.getElementById('s4-m-util').textContent=utility[bestIdx].toFixed(2);
+  document.getElementById('s4-m-u2').textContent=utility[1].toFixed(2);
+  if(charts.s4) charts.s4.destroy();
+  charts.s4 = new Chart(document.getElementById('s4-chart'),{type:'bar',data:{labels:sizes,datasets:[
+    {label:'Output',data:output,backgroundColor:C.teal+'33',borderColor:C.teal,borderWidth:1,borderRadius:3,order:2},
+    {label:'Comm',data:comm.map(v=>-v),backgroundColor:C.gray+'33',borderColor:C.gray,borderWidth:1,borderRadius:3,order:2},
+    {label:'VerPen',data:verPen.map(v=>-v),backgroundColor:C.accent+'33',borderColor:C.accent,borderWidth:1,borderRadius:3,order:2},
+    {label:'Bus',data:busCost.map(v=>-v),backgroundColor:C.amber+'33',borderColor:C.amber,borderWidth:1,borderRadius:3,order:2},
+    {label:'Utility',type:'line',data:utility,borderColor:C.blue,borderWidth:2.5,pointRadius:sizes.map((s,i)=>i===bestIdx?8:3),pointBackgroundColor:sizes.map((s,i)=>i===bestIdx?C.blue:C.blue+'66'),tension:0.3,order:1}
+  ]},options:{...chartDefaults,scales:{x:{stacked:true,grid:{display:false},title:{display:true,text:'Team size',font:{size:12}}},y:{stacked:true,grid:{color:gridColor},title:{display:true,text:'Utility',font:{size:12}}}}}});
+}
+
+// ========== SIM 5: Code Quality Decay ==========
+function updateSim5(){
+  const alphaRate=+document.getElementById('s5-alpha').value/100, beta=+document.getElementById('s5-beta').value, gamma=+document.getElementById('s5-gamma').value;
+  document.getElementById('s5-alpha-v').textContent=Math.round(alphaRate*100)+'%';
+  document.getElementById('s5-beta-v').textContent=beta.toFixed(1);
+  document.getElementById('s5-gamma-v').textContent=gamma.toFixed(2);
+  const months=Array.from({length:25},(_,i)=>i);
+  const crew2=months.map(t=>{
+    const a=Math.min(alphaRate*t*1.3,0.9);
+    const d=Math.exp(-beta*a);
+    const r=gamma*0.5*Math.max(0,1-t*0.02);
+    return Math.round(Math.min(1,Math.max(0,0.95*d+r))*1000)/1000;
+  });
+  function podCurve(rr){return months.map(t=>{
+    const a=Math.min(alphaRate*t,0.85);
+    return Math.round(Math.min(1,Math.max(0,0.95*Math.exp(-beta*a)+gamma*rr))*1000)/1000;
+  });}
+  const pod50=podCurve(0.5), pod75=podCurve(0.75);
+  document.getElementById('s5-m-m12').textContent=pod75[12].toFixed(2);
+  document.getElementById('s5-m-m12').style.color=pod75[12]>0.7?C.teal:pod75[12]>0.6?C.amber:C.accent;
+  document.getElementById('s5-m-m24').textContent=pod75[24].toFixed(2);
+  document.getElementById('s5-m-m24').style.color=pod75[24]>0.7?C.teal:pod75[24]>0.6?C.amber:C.accent;
+  const dm=crew2.findIndex(q=>q<0.6);
+  document.getElementById('s5-m-danger').textContent=dm>0?'Month '+dm:'Never';
+  document.getElementById('s5-m-danger').style.color=dm>0?C.accent:C.teal;
+  if(charts.s5) charts.s5.destroy();
+  charts.s5 = new Chart(document.getElementById('s5-chart'),{type:'line',data:{labels:months.map(m=>'M'+m),datasets:[
+    {label:'2-person',data:crew2,borderColor:C.accent,borderWidth:2,tension:0.3,pointRadius:0},
+    {label:'4-person 50%',data:pod50,borderColor:C.teal,borderWidth:2,tension:0.3,pointRadius:0},
+    {label:'4-person 75%',data:pod75,borderColor:C.blue,borderWidth:2,tension:0.3,pointRadius:0},
+    {label:'Danger',data:months.map(()=>0.6),borderColor:C.gray,borderWidth:1,borderDash:[4,4],pointRadius:0}
+  ]},options:{...chartDefaults,scales:{x:{grid:{display:false},title:{display:true,text:'Month',font:{size:12}},ticks:{autoSkip:true,maxTicksLimit:13}},y:{min:0,max:1,grid:{color:gridColor},title:{display:true,text:'Code quality (0–1)',font:{size:12}}}}}});
+}
+
+// ========== SIM 6: Jevons Paradox ==========
+function updateSim6(){
+  const h0=+document.getElementById('s6-h0').value, e=+document.getElementById('s6-eff').value/100, eps=+document.getElementById('s6-eps').value;
+  document.getElementById('s6-h0-v').textContent=h0;
+  document.getElementById('s6-eff-v').textContent=Math.round(e*100)+'%';
+  document.getElementById('s6-eps-v').textContent=eps.toFixed(2);
+  const naive=Math.round(h0*(1-e));
+  const adj=Math.round(h0*(1-e/(1+eps*e)));
+  const absorbed=e>0?Math.round((1-(h0-adj)/(h0-naive+0.001))*100):0;
+  document.getElementById('s6-m-naive').textContent=naive+' (−'+(h0-naive)+')';
+  document.getElementById('s6-m-adj').textContent=adj+' (−'+(h0-adj)+')';
+  document.getElementById('s6-m-absorbed').textContent=absorbed+'%';
+  const effLevels=Array.from({length:16},(_,i)=>(i+1)*5);
+  const nd=effLevels.map(el=>Math.round(h0*(1-el/100)));
+  const ad=effLevels.map(el=>{const ev=el/100;return Math.round(h0*(1-ev/(1+eps*ev)));});
+  const dd=effLevels.map((el,i)=>ad[i]-nd[i]);
+  if(charts.s6) charts.s6.destroy();
+  charts.s6 = new Chart(document.getElementById('s6-chart'),{type:'line',data:{labels:effLevels.map(e=>e+'%'),datasets:[
+    {label:'Naive',data:nd,borderColor:C.accent,borderWidth:2,borderDash:[6,3],tension:0.3,pointRadius:0},
+    {label:'Jevons',data:ad,borderColor:C.teal,borderWidth:2.5,tension:0.3,pointRadius:0},
+    {label:'Demand',data:dd,borderColor:C.blue,borderWidth:1.5,tension:0.3,pointRadius:0,backgroundColor:C.blue+'15',fill:true}
+  ]},options:{...chartDefaults,scales:{x:{grid:{display:false},title:{display:true,text:'AI efficiency gain',font:{size:12}}},y:{min:0,max:h0+2,grid:{color:gridColor},title:{display:true,text:'Headcount',font:{size:12}}}}}});
+}
+
+// Init all sims
+document.addEventListener('DOMContentLoaded', () => {
+  updateSim1(); updateSim2(); updateSim3(); updateSim4(); updateSim5(); updateSim6();
+});
+</script>
+</body>
+</html>
